@@ -1,6 +1,8 @@
 import asyncio
 import os
+import threading
 import uuid
+from http.server import BaseHTTPRequestHandler, HTTPServer
 import requests
 from telegram import Update
 from telegram.ext import ApplicationBuilder, CommandHandler, ContextTypes
@@ -9,6 +11,22 @@ BOT_TOKEN = os.getenv("BOT_TOKEN", "9253680729:AAFWOIotihzTHR_YSx-LeiMQ6yX9tiVC8
 
 MAX_BYTES = 2 * 1024 * 1024 * 1024  # 2 GB
 active_recordings = {}
+
+
+class HealthHandler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b"OK")
+
+    def log_message(self, format, *args):
+        pass
+
+
+def start_health_server():
+    port = int(os.getenv("PORT", "10000"))
+    server = HTTPServer(("0.0.0.0", port), HealthHandler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
 
 
 def format_mb(num_bytes: int) -> str:
@@ -226,6 +244,7 @@ async def stop(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 if __name__ == "__main__":
+    start_health_server()
     app = ApplicationBuilder().token(BOT_TOKEN).build()
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("record", record))
